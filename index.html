@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Map Explorer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+    <div class="header">
+        <h1>🗺️ Interactive Map Explorer</h1>
+        <p>Discover Amazing Places Around the World</p>
+    </div>
+
+    <div class="container">
+        <div id="alertContainer"></div>
+
+        <div class="control-panel">
+            <div class="search-section">
+                <input type="text" id="searchInput" class="search-input" placeholder="Search for places..." onkeypress="handleEnter(event)">
+                <button class="btn btn-primary" onclick="searchLocation()">🔍 Search</button>
+                <button class="btn btn-secondary" onclick="clearSearch()">🔄 Clear</button>
+            </div>
+
+            <h4 style="margin-bottom: 12px; color: #1e3c72;">📂 Filter by Category:</h4>
+            <div class="filter-section">
+                <div class="filter-chip active" onclick="filterCategory('all')">All Places</div>
+                <div class="filter-chip" onclick="filterCategory('restaurant')">🍽️ Restaurants</div>
+                <div class="filter-chip" onclick="filterCategory('park')">🌳 Parks</div>
+                <div class="filter-chip" onclick="filterCategory('museum')">🏛️ Museums</div>
+                <div class="filter-chip" onclick="filterCategory('landmark')">🏰 Landmarks</div>
+                <div class="filter-chip" onclick="filterCategory('shopping')">🛍️ Shopping</div>
+            </div>
+
+            <h4 style="margin-bottom: 12px; color: #1e3c72;">⚡ Quick Actions:</h4>
+            <div class="quick-actions">
+                <button class="btn btn-success" onclick="showAllMarkers()">📍 Show All Markers</button>
+                <button class="btn btn-primary" onclick="clusterView()">🗺️ Cluster View</button>
+                <button class="btn btn-danger" onclick="clearMarkers()">🗑️ Clear Markers</button>
+            </div>
+        </div>
+
+        <div class="map-wrapper">
+            <div id="map"></div>
+        </div>
+
+        <div class="info-panel">
+            <h3>📊 Map Statistics</h3>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h4 id="totalMarkers">12</h4>
+                    <p>Total Locations</p>
+                </div>
+                <div class="stat-card">
+                    <h4 id="visibleMarkers">12</h4>
+                    <p>Visible Markers</p>
+                </div>
+                <div class="stat-card">
+                    <h4 id="categoriesCount">6</h4>
+                    <p>Categories</p>
+                </div>
+                <div class="stat-card">
+                    <h4 id="avgRating">4.7</h4>
+                    <p>Avg Rating</p>
+                </div>
+            </div>
+
+            <h3 style="margin-top: 25px;">📍 Featured Locations</h3>
+            <div class="location-list" id="locationList"></div>
+        </div>
+    </div>
+
+    <button class="floating-btn" onclick="findMyLocation()" title="Find My Location">
+        📍
+    </button>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  
+    <script>
+        let map;
+        let markers = [];
+        let markerObjects = [];
+        let currentFilter = 'all';
+        let userMarker = null;
+
+        const locations = [
+            {
+                name: "Eiffel Tower",
+                lat: 48.8584,
+                lng: 2.2945,
+                category: "landmark",
+                description: "Iconic iron tower in Paris, France.",
+                rating: 4.8,
+                image: "https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?w=300"
+            },
+            {
+                name: "Louvre Museum",
+                lat: 48.8606,
+                lng: 2.3376,
+                category: "museum",
+                description: "World's largest art museum in Paris.",
+                rating: 4.9,
+                image: "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=300"
+            },
+            {
+                name: "Central Park",
+                lat: 40.785091,
+                lng: -73.968285,
+                category: "park",
+                description: "Large public park in Manhattan, NYC.",
+                rating: 4.7,
+                image: "https://images.unsplash.com/photo-1568515387631-8b650bbcdb90?w=300"
+            },
+            {
+                name: "Times Square",
+                lat: 40.758,
+                lng: -73.9855,
+                category: "landmark",
+                description: "Bright lights in New York City.",
+                rating: 4.6,
+                image: "https://images.unsplash.com/photo-1560094824-13b9bc472f86?w=300"
+            },
+            {
+                name: "Le Jules Verne",
+                lat: 48.8583,
+                lng: 2.2945,
+                category: "restaurant",
+                description: "Restaurant in Eiffel Tower.",
+                rating: 4.5,
+                image: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=300"
+            },
+            {
+                name: "British Museum",
+                lat: 51.5194,
+                lng: -0.1270,
+                category: "museum",
+                description: "Museum of human history in London.",
+                rating: 4.8,
+                image: "https://images.unsplash.com/photo-1555424681-7dce98c65ca5?w=300"
+            },
+            {
+                name: "Hyde Park",
+                lat: 51.5074,
+                lng: -0.1657,
+                category: "park",
+                description: "Royal Park in London.",
+                rating: 4.7,
+                image: "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?w=300"
+            },
+            {
+                name: "Tokyo Skytree",
+                lat: 35.7101,
+                lng: 139.8107,
+                category: "landmark",
+                description: "Tallest structure in Japan.",
+                rating: 4.6,
+                image: "https://images.unsplash.com/photo-1536098561742-ca998e48cbcc?w=300"
+            },
+            {
+                name: "Fifth Avenue",
+                lat: 40.7637,
+                lng: -73.9730,
+                category: "shopping",
+                description: "Luxury shopping in NYC.",
+                rating: 4.7,
+                image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=300"
+            },
+            {
+                name: "Statue of Liberty",
+                lat: 40.6892,
+                lng: -74.0445,
+                category: "landmark",
+                description: "Symbol of freedom in NYC.",
+                rating: 4.9,
+                image: "https://images.unsplash.com/photo-1508962914676-134849a727f0?w=300"
+            },
+            {
+                name: "Buckingham Palace",
+                lat: 51.5014,
+                lng: -0.1419,
+                category: "landmark",
+                description: "Royal residence in London.",
+                rating: 4.6,
+                image: "https://images.unsplash.com/photo-1585521281194-c7e24b6c2c5f?w=300"
+            },
+            {
+                name: "MoMA New York",
+                lat: 40.7614,
+                lng: -73.9776,
+                category: "museum",
+                description: "Museum of Modern Art.",
+                rating: 4.8,
+                image: "https://images.unsplash.com/photo-1499781350541-7783f6c6a0c8?w=300"
+            }
+        ];
+    
+
+        function initMap() {
+            map = L.map('map').setView([40.7128, -74.0060], 3);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap',
+                maxZoom: 19
+            }).addTo(map);
+
+            addAllMarkers();
+            renderLocationList();
+            updateStats();
+            showAlert('🎉 Map loaded! Click markers to explore.', 'success');
+        }
+
+        function getMarkerIcon(category) {
+            const icons = {
+                restaurant: '🍽️',
+                park: '🌳',
+                museum: '🏛️',
+                landmark: '🏰',
+                shopping: '🛍️'
+            };
+            return L.divIcon({
+                html: `<div style="font-size: 2em;">${icons[category] || '📍'}</div>`,
+                className: 'custom-marker',
+                iconSize: [40, 40],
+                iconAnchor: [20, 40],
+                popupAnchor: [0, -40]
+            });
+        }
+
+        function addAllMarkers() {
+            locations.forEach(loc => {
+                const marker = L.marker([loc.lat, loc.lng], {
+                    icon: getMarkerIcon(loc.category)
+                }).addTo(map);
+
+                const popupContent = `
+                    <div class="popup-content">
+                        <h3>${loc.name}</h3>
+                        <p>${loc.description}</p>
+                        <p class="rating">⭐ ${loc.rating}/5.0</p>
+                        <span class="category-tag">${loc.category.toUpperCase()}</span>
+                        <img src="${loc.image}" alt="${loc.name}" onerror="this.style.display='none'">
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent, { maxWidth: 280 });
+
+                marker.on('click', function() {
+                    console.log(`Clicked: ${loc.name}`);
+                });
+
+                markerObjects.push({ marker: marker, data: loc });
+            });
+        }
+
+        function handleEnter(event) {
+            if (event.key === 'Enter') {
+                searchLocation();
+            }
+        }
+
+        function searchLocation() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+            
+            if (!searchTerm) {
+                showAlert('⚠️ Please enter a search term', 'error');
+                return;
+            }
+
+            let found = false;
+            markerObjects.forEach(obj => {
+                const loc = obj.data;
+                if (loc.name.toLowerCase().includes(searchTerm) || 
+                    loc.category.toLowerCase().includes(searchTerm) ||
+                    loc.description.toLowerCase().includes(searchTerm)) {
+                    map.setView([loc.lat, loc.lng], 15);
+                    obj.marker.openPopup();
+                    found = true;
+                    showAlert(`✅ Found: ${loc.name}`, 'success');
+                    return;
+                }
+            });
+
+            if (!found) {
+                showAlert('❌ No locations found', 'error');
+            }
+        }
+
+        function filterCategory(category) {
+            currentFilter = category;
+
+            document.querySelectorAll('.filter-chip').forEach(chip => {
+                chip.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            markerObjects.forEach(obj => {
+                if (category === 'all' || obj.data.category === category) {
+                    obj.marker.addTo(map);
+                } else {
+                    map.removeLayer(obj.marker);
+                }
+            });
+
+            updateStats();
+            renderLocationList();
+            showAlert(`🔍 Filtered: ${category}`, 'info');
+        }
+
+        function showAllMarkers() {
+            markerObjects.forEach(obj => obj.marker.addTo(map));
+            map.setView([40.7128, -74.0060], 3);
+            currentFilter = 'all';
+            
+            document.querySelectorAll('.filter-chip').forEach(chip => {
+                chip.classList.remove('active');
+            });
+            document.querySelector('.filter-chip').classList.add('active');
+            
+            updateStats();
+            renderLocationList();
+            showAlert('📍 Showing all markers', 'info');
+        }
+
+        function clearMarkers() {
+            if (confirm('Clear all markers?')) {
+                markerObjects.forEach(obj => map.removeLayer(obj.marker));
+                updateStats();
+                showAlert('🗑️ Markers cleared', 'info');
+            }
+        }
+
+        function clusterView() {
+            map.setView([40.7128, -74.0060], 3);
+            markerObjects.forEach(obj => obj.marker.addTo(map));
+            showAlert('🗺️ Cluster view', 'info');
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            showAllMarkers();
+        }
+
+        function findMyLocation() {
+            if (!navigator.geolocation) {
+                showAlert('❌ Geolocation not supported', 'error');
+                return;
+            }
+
+            showAlert('📍 Finding your location...', 'info');
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+
+                    if (userMarker) {
+                        map.removeLayer(userMarker);
+                    }
+
+                    userMarker = L.marker([lat, lng], {
+                        icon: L.divIcon({
+                            html: '<div style="font-size: 2.5em;">📍</div>',
+                            iconSize: [40, 40]
+                        })
+                    }).addTo(map);
+
+                    userMarker.bindPopup(`
+                        <div class="popup-content">
+                            <h3>You are here! 📍</h3>
+                            <p>Lat: ${lat.toFixed(4)}</p>
+                            <p>Lng: ${lng.toFixed(4)}</p>
+                        </div>
+                    `).openPopup();
+
+                    map.setView([lat, lng], 13);
+                    showAlert('✅ Location found!', 'success');
+                },
+                (error) => {
+                    showAlert('❌ Unable to get location. Enable location services.', 'error');
+                    console.error('Geolocation error:', error);
+                }
+            );
+        }
+
+        function updateStats() {
+            const visible = markerObjects.filter(obj => 
+                currentFilter === 'all' || obj.data.category === currentFilter
+            ).length;
+
+            document.getElementById('totalMarkers').textContent = locations.length;
+            document.getElementById('visibleMarkers').textContent = visible;
+            
+            const avgRating = (locations.reduce((sum, loc) => sum + loc.rating, 0) / locations.length).toFixed(1);
+            document.getElementById('avgRating').textContent = avgRating;
+        }
+
+        function renderLocationList() {
+            const filtered = locations.filter(loc => 
+                currentFilter === 'all' || loc.category === currentFilter
+            );
+
+            const html = filtered.map(loc => `
+                <div class="location-card" onclick="zoomToLocation(${loc.lat}, ${loc.lng})">
+                    <h4>${loc.name}</h4>
+                    <p style="color: #666; font-size: 0.95em;">${loc.description}</p>
+                    <p class="rating">⭐ ${loc.rating}/5.0</p>
+                    <span class="category-tag">${loc.category.toUpperCase()}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('locationList').innerHTML = html;
+        }
+
+        function zoomToLocation(lat, lng) {
+            map.setView([lat, lng], 15);
+            markerObjects.forEach(obj => {
+                if (obj.data.lat === lat && obj.data.lng === lng) {
+                    obj.marker.openPopup();
+                }
+            });
+        }
+
+        function showAlert(message, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            
+            document.getElementById('alertContainer').appendChild(alertDiv);
+
+            setTimeout(() => {
+                alertDiv.style.opacity = '0';
+                alertDiv.style.transition = 'opacity 0.5s';
+                setTimeout(() => alertDiv.remove(), 500);
+            }, 3000);
+        }
+
+        window.addEventListener('load', initMap);
+        console.log('Map initialized with', locations.length, 'locations');
+    </script>
+    
+    <script type="module" src="backend.js"></script>
+</body>
+</html>
